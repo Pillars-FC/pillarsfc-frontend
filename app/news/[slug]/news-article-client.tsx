@@ -104,25 +104,40 @@ export default function NewsArticleClient({ slug }: { slug: string }) {
             {article.gallery.length > 0 && (
               <section className="mt-12">
                 <h2 className="font-condensed text-4xl font-black uppercase text-[#071b33]">
-                  Photo gallery
+                  Article gallery
                 </h2>
                 <div className="mt-5 grid gap-4 sm:grid-cols-2">
                   {article.gallery.map((image, index) => (
-                    <a
+                    <div
                       key={`${image.url}-${index}`}
-                      href={image.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="relative block aspect-[4/3] overflow-hidden bg-slate-100"
+                      className="relative aspect-[4/3] overflow-hidden bg-slate-100"
                     >
-                      <Image
-                        src={image.url}
-                        alt={image.alt}
-                        fill
-                        sizes="(max-width: 640px) 100vw, 50vw"
-                        className="object-cover transition duration-300 hover:scale-[1.02]"
-                      />
-                    </a>
+                      {image.type === "video" ? (
+                        <video
+                          src={image.url}
+                          controls
+                          playsInline
+                          preload="metadata"
+                          className="h-full w-full object-contain"
+                          aria-label={image.alt}
+                        />
+                      ) : (
+                        <a
+                          href={image.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="relative block h-full w-full"
+                        >
+                          <Image
+                            src={image.url}
+                            alt={image.alt}
+                            fill
+                            sizes="(max-width: 640px) 100vw, 50vw"
+                            className="object-cover transition duration-300 hover:scale-[1.02]"
+                          />
+                        </a>
+                      )}
+                    </div>
                   ))}
                 </div>
               </section>

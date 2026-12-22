@@ -1,8 +1,9 @@
 import api from "./api";
 
-export interface NewsImage {
+export interface NewsGalleryMedia {
   url: string;
   alt: string;
+  type: "image" | "video";
 }
 
 export interface NewsCard {
@@ -16,7 +17,7 @@ export interface NewsCard {
 
 export interface NewsArticle extends NewsCard {
   content: string;
-  gallery: NewsImage[];
+  gallery: NewsGalleryMedia[];
 }
 
 interface NewsListResponse {

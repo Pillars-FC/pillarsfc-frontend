@@ -17,8 +17,9 @@ import {
   type NewsCard,
 } from "../../lib/news";
 
-const maxGalleryImages = 10;
+const maxGalleryItems = 10;
 const maxImageSize = 5 * 1024 * 1024;
+const maxVideoSize = 50 * 1024 * 1024;
 const pageSize = 20;
 
 function requestMessage(
@@ -29,11 +30,13 @@ function requestMessage(
     const detail: unknown = error.response?.data?.detail;
     if (typeof detail === "string") return detail;
     if (error.response?.status === 413) {
-      return "Each image must be 5 MB or smaller.";
+      return "Each image must be 5 MB or smaller and each video 50 MB or smaller.";
     }
-    if (error.response?.status === 415) return "Use JPEG, PNG, or WebP images.";
+    if (error.response?.status === 415) {
+      return "Use JPEG, PNG, or WebP images, or MP4, MOV, or WebM videos.";
+    }
     if (error.response?.status === 503) {
-      return "News image uploads are not configured on the server.";
+      return "News media uploads are not configured on the server.";
     }
   }
   if (action === "delete") return "Could not delete this article. Please try again.";
@@ -128,22 +131,46 @@ export default function AdminNewsPage() {
 
   const handleGalleryChange = (files: FileList | null) => {
     const selected = Array.from(files ?? []);
-    const remainingExistingImages = editingArticle
+    const remainingGalleryItems = editingArticle
       ? editingArticle.gallery.filter(
           (image) => !removedGalleryUrls.includes(image.url),
         ).length
       : 0;
-    const availableSlots = maxGalleryImages - remainingExistingImages;
+    const availableSlots = maxGalleryItems - remainingGalleryItems;
     if (selected.length > availableSlots) {
       setError(
-        `Choose no more than ${availableSlots} additional gallery image${availableSlots === 1 ? "" : "s"}.`,
+        `Choose no more than ${availableSlots} additional gallery item${availableSlots === 1 ? "" : "s"}.`,
       );
       setGalleryImages([]);
       setGalleryInputKey((key) => key + 1);
       return;
     }
-    if (selected.some((file) => file.size > maxImageSize)) {
-      setError("Each image must be 5 MB or smaller.");
+    if (
+      selected.some((file) =>
+        file.type.startsWith("video/")
+          ? file.size > maxVideoSize
+          : file.size > maxImageSize,
+      )
+    ) {
+      setError("Each image must be 5 MB or smaller and each video 50 MB or smaller.");
+      setGalleryImages([]);
+      setGalleryInputKey((key) => key + 1);
+      return;
+    }
+    if (
+      selected.some(
+        (file) =>
+          ![
+            "image/jpeg",
+            "image/png",
+            "image/webp",
+            "video/mp4",
+            "video/quicktime",
+            "video/webm",
+          ].includes(file.type),
+      )
+    ) {
+      setError("Use JPEG, PNG, or WebP images, or MP4, MOV, or WebM videos.");
       setGalleryImages([]);
       setGalleryInputKey((key) => key + 1);
       return;
@@ -205,13 +232,13 @@ export default function AdminNewsPage() {
       setError("The cover image must be 5 MB or smaller.");
       return;
     }
-    const remainingExistingImages = editingArticle
+    const remainingGalleryItems = editingArticle
       ? editingArticle.gallery.filter(
           (image) => !removedGalleryUrls.includes(image.url),
         ).length
       : 0;
-    if (remainingExistingImages + galleryImages.length > maxGalleryImages) {
-      setError(`A news gallery can contain at most ${maxGalleryImages} images.`);
+    if (remainingGalleryItems + galleryImages.length > maxGalleryItems) {
+      setError(`A news gallery can contain at most ${maxGalleryItems} items.`);
       return;
     }
 
@@ -398,7 +425,8 @@ export default function AdminNewsPage() {
                   {editingArticle
                     ? "Changes publish immediately. The article URL and original publication date stay the same."
                     : "Articles publish immediately after they are saved."}{" "}
-                  Gallery images are optional, up to 10 images at 5 MB each.
+                  Gallery media is optional, up to 10 images or videos. Images can be
+                  up to 5 MB; videos up to 50 MB.
                 </p>
               </div>
               <label>
@@ -487,35 +515,45 @@ export default function AdminNewsPage() {
                     CURRENT GALLERY
                   </legend>
                   <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    {editingArticle.gallery.map((image) => {
-                      const isRemoved = removedGalleryUrls.includes(image.url);
+                    {editingArticle.gallery.map((media) => {
+                      const isRemoved = removedGalleryUrls.includes(media.url);
                       return (
-                        <label
-                          key={image.url}
+                        <div
+                          key={media.url}
                           className={`border p-2 text-xs ${isRemoved ? "border-red-300 opacity-60" : "border-slate-200"}`}
                         >
-                          <Image
-                            src={image.url}
-                            alt={image.alt}
-                            width={180}
-                            height={120}
-                            className="h-24 w-full object-cover"
-                          />
-                          <span className="mt-2 flex items-center gap-2">
+                          {media.type === "video" ? (
+                            <video
+                              src={media.url}
+                              controls
+                              preload="metadata"
+                              className="h-24 w-full object-contain bg-slate-100"
+                              aria-label={media.alt}
+                            />
+                          ) : (
+                            <Image
+                              src={media.url}
+                              alt={media.alt}
+                              width={180}
+                              height={120}
+                              className="h-24 w-full object-cover"
+                            />
+                          )}
+                          <label className="mt-2 flex items-center gap-2">
                             <input
                               type="checkbox"
                               checked={isRemoved}
                               onChange={() =>
                                 setRemovedGalleryUrls((current) =>
                                   isRemoved
-                                    ? current.filter((url) => url !== image.url)
-                                    : [...current, image.url],
+                                    ? current.filter((url) => url !== media.url)
+                                    : [...current, media.url],
                                 )
                               }
                             />
-                            Remove photo
-                          </span>
-                        </label>
+                            Remove media
+                          </label>
+                        </div>
                       );
                     })}
                   </div>
@@ -524,21 +562,22 @@ export default function AdminNewsPage() {
               <label>
                 <span className="text-[10px] font-extrabold tracking-wider text-[#071b33]">
                   {editingArticle
-                    ? "ADD GALLERY PHOTOS (OPTIONAL)"
-                    : `PHOTO GALLERY (OPTIONAL, UP TO ${maxGalleryImages} IMAGES)`}
+                    ? "ADD GALLERY MEDIA (OPTIONAL)"
+                    : `GALLERY MEDIA (OPTIONAL, UP TO ${maxGalleryItems} ITEMS)`}
                 </span>
                 <input
                   key={galleryInputKey}
                   type="file"
-                  accept="image/jpeg,image/png,image/webp"
+                  accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm"
                   multiple
                   onChange={(event) => handleGalleryChange(event.currentTarget.files)}
                   className="mt-2 block w-full text-sm text-slate-600 file:mr-4 file:border-0 file:bg-slate-100 file:px-4 file:py-3 file:text-xs file:font-bold"
                 />
                 <span className="mt-1 block text-xs text-slate-500">
-                  JPEG, PNG, or WebP; each image must be 5 MB or smaller.{" "}
+                  JPEG, PNG, or WebP images (5 MB max); MP4, MOV, or WebM videos
+                  (50 MB max).{" "}
                   {editingArticle &&
-                    "New photos are added to the gallery; check existing photos above to remove them."}
+                    "New media is added to the gallery; check existing items above to remove them."}
                 </span>
               </label>
               <div className="flex flex-wrap gap-3">
